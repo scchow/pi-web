@@ -369,6 +369,16 @@ export class PiWebApp extends LitElement {
     const showBadges = hints?.prefix === shortcutLeader(this.shortcutConfig) && this.shortcutConfig[hintPreferences.contextualHints] !== null;
     this.contextualHints.show(showBadges ? labels : undefined);
   });
+  // Fork-local (rebased from fork main 2026-08-18): keep the composer above the
+  // mobile soft keyboard by pinning the host to the visual viewport height.
+  private readonly onMobileViewportResize = () => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    // On mobile, the layout viewport stays full-screen while the soft keyboard is open,
+    // so 100dvh does not shrink and the composer (and send button) ends up under the
+    // keyboard. Pinning the host to the visual viewport height keeps the app above it.
+    this.style.height = String(vv.height) + "px";
+  };
   private readonly realtime = new RealtimeSocket();
   private readonly serverNotices = new ServerNoticesController({
     onChange: (machineId) => {
@@ -780,6 +790,10 @@ export class PiWebApp extends LitElement {
     window.addEventListener("pointerdown", this.resetKeyboardSequence, true);
     window.addEventListener("blur", this.resetKeyboardSequence);
     this.systemLightThemeMedia?.addEventListener("change", this.onSystemLightThemeChange);
+    if (window.visualViewport) {
+      this.onMobileViewportResize();
+      window.visualViewport.addEventListener("resize", this.onMobileViewportResize);
+    }
     this.applyPreferredTheme(false);
     this.connectRealtime();
     this.syncSessionUnreadMachines();
@@ -815,6 +829,8 @@ export class PiWebApp extends LitElement {
     window.removeEventListener("pointerdown", this.resetKeyboardSequence, true);
     window.removeEventListener("blur", this.resetKeyboardSequence);
     this.systemLightThemeMedia?.removeEventListener("change", this.onSystemLightThemeChange);
+    window.visualViewport?.removeEventListener("resize", this.onMobileViewportResize);
+    if (this.hasUpdated) this.style.height = ""; // reset to CSS 100dvh
     this.keyboard.reset();
     // A custom element can be removed before its constructor-scheduled built-in
     // batch reaches the registration queue. The shutdown owns that rejection.
