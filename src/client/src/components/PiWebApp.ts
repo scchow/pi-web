@@ -515,11 +515,40 @@ export class PiWebApp extends LitElement {
     // freshness token below handles scoped child state; this sequence also
     // prevents an older restore from normalizing the address bar afterward.
     this.routeRestoreSeq += 1;
+    // Fork-local (rebased from fork main 2026-08-18): a dialog is a transient
+    // overlay, not a route — back dismisses the top dialog instead of
+    // navigating (the URL never changes when dialogs open).
+    if (this.closeTopDialogForBack()) return;
     void this.withChatScrollTransition(async () => {
       this.restoreSettingsRoute();
       await this.restoreRoute(false);
     });
   };
+
+  /**
+   * Dismiss the topmost transient dialog for a back/Escape gesture. Returns
+   * true when a dialog was closed and the event should not propagate to route
+   * restoration. Order matches visual stacking (later render = on top).
+   * Fork-local port: themeDialog retired upstream; pendingDialogs (extension
+   * dialogs) cancel through the session controller like the UI's cancel path.
+   */
+  private closeTopDialogForBack(): boolean {
+    const state = this.state;
+    if (state.authDialog !== undefined) { this.setState({ authDialog: undefined }); return true; }
+    if (state.thinkingDialog !== undefined) { this.setState({ thinkingDialog: undefined }); return true; }
+    if (state.modelDialog !== undefined) { this.setState({ modelDialog: undefined }); return true; }
+    if (state.treeDialog !== undefined) { this.closeSessionTreeNavigator(); return true; }
+    if (state.commandDialog !== undefined) { this.setState({ commandDialog: undefined }); return true; }
+    if (state.machineDialogOpen) { this.setState({ machineDialogOpen: false }); return true; }
+    if (state.projectDialogOpen) { this.setState({ projectDialogOpen: false }); return true; }
+    if (this.sessionCleanupDialog !== undefined) { this.closeSessionCleanupDialog(); return true; }
+    if (state.pendingDialogs.length > 0) {
+      const top = state.pendingDialogs[state.pendingDialogs.length - 1];
+      void this.handleCancelDialog(top.dialogId);
+      return true;
+    }
+    return false;
+  }
   private readonly onSystemLightThemeChange = () => {
     if (this.themePreference.auto) this.applyPreferredTheme(false);
   };
