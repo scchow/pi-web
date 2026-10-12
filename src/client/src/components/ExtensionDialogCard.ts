@@ -440,8 +440,10 @@ export class ExtensionDialogCard extends LitElement {
          at phone width), making the card taller than the viewport and hiding
          the action buttons. A tighter cap keeps the whole card visible.
          ~100px ≈ 5 lines: two lines shorter than the first mobile cap, per
-         user preference for a more compact dialog on phones. */
-      h2, .dialog-message { max-height: min(20vh, 100px); }
+         user preference for a more compact dialog on phones. overflow-y keeps
+         the (capped) text itself scrollable — merged from the disclosure line
+         during the 2026-12-13 unification. */
+      h2, .dialog-message { max-height: min(20vh, 100px); overflow-y: auto; }
       /* The header is a flex row (title | status). On narrow screens the long
          title squeezes the countdown into a thin column that wraps into a tall
          block of words — and the h2 cap does not constrain it. Stack instead:
