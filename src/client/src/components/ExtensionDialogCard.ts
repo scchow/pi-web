@@ -374,7 +374,7 @@ export class ExtensionDialogCard extends LitElement {
          the action buttons below the fold: scroll inside the header instead.
          ChatView aligns the card's top when it opens, so an unbounded title
          leaves Yes/No out of view. */
-      max-height: min(45vh, 320px);
+      max-height: min(70vh, 560px);
       overflow-y: auto;
     }
     .header-status { min-width: 0; max-inline-size: 50%; overflow-wrap: anywhere; }
@@ -388,7 +388,7 @@ export class ExtensionDialogCard extends LitElement {
       line-height: 1.4;
       overflow-wrap: anywhere;
       /* Same below-the-fold guard as h2 for confirm-kind messages. */
-      max-height: min(45vh, 320px);
+      max-height: min(70vh, 560px);
       overflow-y: auto;
     }
     .dialog-options { display: grid; gap: 0; padding: 12px 16px; }
@@ -438,12 +438,11 @@ export class ExtensionDialogCard extends LitElement {
       .primary-action { min-height: 42px; }
       /* Narrow screens wrap long titles into many lines (300 chars ≈ 14 lines
          at phone width), making the card taller than the viewport and hiding
-         the action buttons. A tighter cap keeps the whole card visible.
-         ~100px ≈ 5 lines: two lines shorter than the first mobile cap, per
-         user preference for a more compact dialog on phones. overflow-y keeps
-         the (capped) text itself scrollable — merged from the disclosure line
-         during the 2026-12-13 unification. */
-      h2, .dialog-message { max-height: min(20vh, 100px); overflow-y: auto; }
+         the action buttons. The cap keeps the whole card visible and overflow-y
+         makes the (capped) text scrollable. Cap value from the 2026-10-12
+         disclosure line — supersedes the August 100px preference (user extended
+         it so long text shows before scrolling); unified 2026-12-13. */
+      h2, .dialog-message { max-height: min(55vh, 380px); overflow-y: auto; }
       /* The header is a flex row (title | status). On narrow screens the long
          title squeezes the countdown into a thin column that wraps into a tall
          block of words — and the h2 cap does not constrain it. Stack instead:
