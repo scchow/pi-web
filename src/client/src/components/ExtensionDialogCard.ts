@@ -361,20 +361,45 @@ export class ExtensionDialogCard extends LitElement {
       font: 14px var(--pi-font, system-ui, sans-serif);
       container-type: inline-size;
     }
+    /* Local port of the 2026-10-12 below-the-fold guard (561db6ef) onto the
+       2026-12 upstream card restructure: the base theme owns the card chrome
+       (.ui-transcript-surface / .ui-transcript-card-header), so only the
+       layout/scroll intent is layered on the legacy .card/.card-header hooks.
+       The header is the flexible area: when the title (e.g. a full command)
+       is long, the h2 below scrolls inside it and the options/footer stay
+       pinned. For short titles the card stays content-sized (max-height is
+       a ceiling, not a fixed height), so this never adds empty space. */
+    .card {
+      display: flex;
+      flex-direction: column;
+      max-height: min(90vh, 720px);
+      max-height: min(90dvh, 720px);
+    }
+    .card-header {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
+      flex: 1 1 auto;
+      min-height: 0;
+    }
     h2, p { margin-top: 0; }
     h2 {
-      flex: 1 1 0;
       min-width: 0;
       margin-bottom: 0;
       font-size: 14px;
       font-weight: 650;
       line-height: 1.35;
       overflow-wrap: anywhere;
-      /* Long titles (e.g. a full command from permission-gate) must not push
-         the action buttons below the fold: scroll inside the header instead.
-         ChatView aligns the card's top when it opens, so an unbounded title
-         leaves Yes/No out of view. */
-      max-height: min(70vh, 560px);
+      /* Long titles (e.g. a full command from permission-gate) are capped to a
+         definite height so they scroll instead of growing to full length and
+         pushing the action buttons off-screen. A flex-only height is not
+         definite while the card is content-sized (max-height, not a fixed
+         height), so overflow-y: auto needs an explicit max-height to trigger.
+         The cap leaves room for the pinned options + footer below. */
+      flex: 1 1 auto;
+      min-height: 0;
+      max-height: min(18vh, 150px);
+      max-height: min(18dvh, 150px);
       overflow-y: auto;
     }
     .header-status { min-width: 0; max-inline-size: 50%; overflow-wrap: anywhere; }
@@ -391,7 +416,7 @@ export class ExtensionDialogCard extends LitElement {
       max-height: min(70vh, 560px);
       overflow-y: auto;
     }
-    .dialog-options { display: grid; gap: 0; padding: 12px 16px; }
+    .dialog-options { display: grid; gap: 0; padding: 12px 16px; flex: 0 0 auto; }
     .option-button {
       display: block;
       width: 100%;
@@ -411,6 +436,7 @@ export class ExtensionDialogCard extends LitElement {
       align-items: center;
       justify-content: flex-end;
       gap: 0;
+      flex: 0 0 auto;
       border-top: 1px solid var(--pi-border-muted);
       padding: 12px 16px;
     }
@@ -436,11 +462,7 @@ export class ExtensionDialogCard extends LitElement {
     }
     @container (max-width: 580px) {
       .primary-action { min-height: 42px; }
-      /* Narrow screens wrap long titles into many lines, making the card
-         taller than the viewport and hiding the action buttons. A tighter
-         cap keeps the whole card visible (~100px, about 5 lines, per user
-         preference for a more compact dialog on phones). */
-      h2, .dialog-message { max-height: min(55vh, 380px); overflow-y: auto; }
+      .dialog-message { max-height: min(55vh, 380px); overflow-y: auto; }
     }
   `];
 }
