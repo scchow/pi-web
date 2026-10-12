@@ -370,6 +370,12 @@ export class ExtensionDialogCard extends LitElement {
       font-weight: 650;
       line-height: 1.35;
       overflow-wrap: anywhere;
+      /* Long titles (e.g. a full command from permission-gate) must not push
+         the action buttons below the fold: scroll inside the header instead.
+         ChatView aligns the card's top when it opens, so an unbounded title
+         leaves Yes/No out of view. */
+      max-height: min(45vh, 320px);
+      overflow-y: auto;
     }
     .header-status { min-width: 0; max-inline-size: 50%; overflow-wrap: anywhere; }
     .closed-card .card-header { gap: 8px; padding-block: 6px; }
@@ -381,6 +387,9 @@ export class ExtensionDialogCard extends LitElement {
       padding: 12px 16px;
       line-height: 1.4;
       overflow-wrap: anywhere;
+      /* Same below-the-fold guard as h2 for confirm-kind messages. */
+      max-height: min(45vh, 320px);
+      overflow-y: auto;
     }
     .dialog-options { display: grid; gap: 0; padding: 12px 16px; }
     .option-button {
@@ -424,6 +433,14 @@ export class ExtensionDialogCard extends LitElement {
       line-height: 1.4;
       white-space: pre-wrap;
       overflow-wrap: anywhere;
+    }
+    @container (max-width: 580px) {
+      .primary-action { min-height: 42px; }
+      /* Narrow screens wrap long titles into many lines, making the card
+         taller than the viewport and hiding the action buttons. A tighter
+         cap keeps the whole card visible (~100px, about 5 lines, per user
+         preference for a more compact dialog on phones). */
+      h2, .dialog-message { max-height: min(20vh, 100px); overflow-y: auto; }
     }
   `];
 }
