@@ -48,6 +48,12 @@ it.each([false, true].flatMap((previews) => ["```text\ndisplayed\n```", "", unde
     group.dispatchEvent(new Event("toggle"));
     await view.updateComplete;
   }
+  // Fork-local: thinking panels start collapsed — open them so their bodies render.
+  for (const thinking of view.renderRoot.querySelectorAll<HTMLDetailsElement>(".thinking")) {
+    thinking.open = true;
+    thinking.dispatchEvent(new Event("toggle"));
+  }
+  await view.updateComplete;
   const formatted = [...view.renderRoot.querySelectorAll<FormattedText>("formatted-text")];
   await settleDeferredContent(view);
   if (displayText === "") {
