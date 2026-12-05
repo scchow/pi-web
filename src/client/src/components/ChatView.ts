@@ -186,6 +186,11 @@ export class ChatView extends LitElement {
   // carried entry (deleted in onDisclosureToggle); a new live turn clears the
   // map so finished tails revert to the collapsed historical default.
   private readonly carriedGroupOpen = new Map<string, boolean>();
+  // Fork-local: the last live-tail group's commit-stable identity (startIndex +
+  // first message's streamId/entryId — streamId survives finalization, entryId
+  // appears at commit) and its effective open state, so the group keeps its state
+  // when a later message commits and it stops being the tail mid-turn.
+  private lastLiveTail: { startIndex: number; firstIdentity: string; open: boolean } | undefined;
   private prevSessionLive = false;
   private readonly scrollFlows = new ChatScrollFlows({
     getScroller: () => this.chat ?? undefined,
@@ -314,6 +319,7 @@ export class ChatView extends LitElement {
     if (changed.has("sessionId") || changed.has("machineId")) {
       this.transientDisclosures.clear();
       this.carriedGroupOpen.clear();
+      this.lastLiveTail = undefined;
       // Sync without carrying over: switching sessions must not fire the
       // live->idle transition logic for the previous session's state.
       this.prevSessionLive = this.isSessionLive();
@@ -334,8 +340,12 @@ export class ChatView extends LitElement {
     // live->completed transition; clear it when a new live turn starts.
     const sessionLive = this.isSessionLive();
     if (sessionLive !== this.prevSessionLive) {
-      if (sessionLive) this.carriedGroupOpen.clear();
-      else this.carryOverLiveTailDisclosure();
+      if (sessionLive) {
+        this.carriedGroupOpen.clear();
+        this.lastLiveTail = undefined;
+      } else {
+        this.carryOverLiveTailDisclosure();
+      }
       this.prevSessionLive = sessionLive;
     }
   }
@@ -627,6 +637,20 @@ export class ChatView extends LitElement {
     // reader opens while work is running, so its identity must not change as it grows.
     const defaultOpen = liveTail && !this.quietMode;
     const disclosureKey = this.groupDisclosureKey(group, liveTail);
+    if (liveTail) {
+      const liveOpen = this.carriedGroupOpen.get(disclosureKey) ?? this.isDisclosureOpen(disclosureKey, defaultOpen);
+      const identity = this.liveTailIdentity(group);
+      if (identity !== undefined) this.lastLiveTail = { ...identity, open: liveOpen };
+    } else {
+      const identity = this.liveTailIdentity(group);
+      if (identity !== undefined && this.matchesLiveTail(identity)) {
+        // Fork-local: the group just stopped being the live tail (a later message
+        // committed mid-turn). Carry its tail-phase state across the key switch so
+        // open stays open and closed stays closed.
+        if (this.lastLiveTail?.open) this.carriedGroupOpen.set(disclosureKey, true);
+        else this.carriedGroupOpen.delete(disclosureKey);
+      }
+    }
     // Fork-local: a carried open state (from the live->completed transition) wins
     // over the historical default; an explicit toggle deletes the carry-over.
     const open = this.carriedGroupOpen.get(disclosureKey) ?? this.isDisclosureOpen(disclosureKey, defaultOpen);
@@ -647,9 +671,31 @@ export class ChatView extends LitElement {
     const groups = this.groupedMessages();
     const last = groups.at(-1);
     if (last === undefined || last.kind !== "group") return;
+    const completedKey = this.groupDisclosureKey(last, false);
+    const identity = this.liveTailIdentity(last);
+    if (identity !== undefined && this.matchesLiveTail(identity)) {
+      // Trust the recorded tail-phase state: re-reading the live key here would
+      // see a post-commit identity that never carried the user's choices.
+      if (this.lastLiveTail?.open) this.carriedGroupOpen.set(completedKey, true);
+      else this.carriedGroupOpen.delete(completedKey);
+      return;
+    }
     const liveKey = this.groupDisclosureKey(last, true);
     if (!this.isDisclosureOpen(liveKey, !this.quietMode)) return;
-    this.carriedGroupOpen.set(this.groupDisclosureKey(last, false), true);
+    this.carriedGroupOpen.set(completedKey, true);
+  }
+
+  /** Commit-stable identity of a group: start index + first message's durable id. */
+  private liveTailIdentity(group: Extract<ChatGroup, { kind: "group" }>): { startIndex: number; firstIdentity: string } | undefined {
+    const first = group.messages[0]?.message;
+    if (first === undefined) return undefined;
+    return { startIndex: group.startIndex, firstIdentity: first.streamId ?? first.entryId ?? String(group.startIndex) };
+  }
+
+  private matchesLiveTail(identity: { startIndex: number; firstIdentity: string }): boolean {
+    return this.lastLiveTail !== undefined
+      && this.lastLiveTail.startIndex === identity.startIndex
+      && this.lastLiveTail.firstIdentity === identity.firstIdentity;
   }
 
   private messageMetaLabel(message: ChatLine): string {
@@ -679,6 +725,7 @@ export class ChatView extends LitElement {
     const changed = this.isDisclosureOpen(key, defaultOpen) !== details.open;
     // Fork-local: an explicit choice supersedes any carried live-tail state.
     const carried = this.carriedGroupOpen.delete(key);
+    this.lastLiveTail = undefined;
     if (this.behaviors.rememberDisclosures) this.disclosures.applyToggle(key, details.open, defaultOpen);
     else this.transientDisclosures.set(key, details.open);
     if (changed || carried) this.requestUpdate();

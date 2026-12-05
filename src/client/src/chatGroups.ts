@@ -56,7 +56,9 @@ export function groupChatMessages(
     }
 
     const absoluteIndex = indexOffset + index;
-    const metadata = { ...(message.entryId === undefined ? {} : { entryId: message.entryId }), ...(message.source === undefined ? {} : { source: message.source }), ...(message.meta === undefined ? {} : { meta: message.meta }) };
+    // Fork-local: carry streamId through grouping too — it is the commit-stable
+    // identity that disclosure keys and tail carry-over matching rely on.
+    const metadata = { ...(message.streamId === undefined ? {} : { streamId: message.streamId }), ...(message.entryId === undefined ? {} : { entryId: message.entryId }), ...(message.source === undefined ? {} : { source: message.source }), ...(message.meta === undefined ? {} : { meta: message.meta }) };
     if (technicalParts.length) {
       const role = technicalParts.every((part) => part.type === "skillRead") ? "skill" : message.role;
       pushEvent({ role, parts: technicalParts, ...metadata }, absoluteIndex);
