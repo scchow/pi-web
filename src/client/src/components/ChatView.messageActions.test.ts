@@ -256,6 +256,11 @@ describe("plugin-defined transcript message actions", () => {
     group.dispatchEvent(new Event("toggle"));
     await settle(view);
 
+    // Fork-local: thinking panels start collapsed — open them so the slice bodies render.
+    for (const disclosure of group.querySelectorAll<HTMLDetailsElement>(".thinking")) {
+      disclosure.open = true; disclosure.dispatchEvent(new Event("toggle"));
+    }
+    await settle(view);
     const thinking = group.querySelector<HTMLElement>("section.group-msg.assistant");
     const reply = view.renderRoot.querySelector<HTMLElement>("article.msg.assistant");
     if (thinking === null || reply === null) throw new Error("Missing shared-entry slices");
