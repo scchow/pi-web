@@ -194,6 +194,10 @@ export class ChatView extends LitElement {
   // Fork-local: streamIds whose disclosure-key basis already migrated to the
   // entryId (commit) — the migration runs once per live message.
   private readonly migratedIdentities = new Set<string>();
+  // Fork-local: message position -> live streamId basis, so a history-first
+  // commit (snapshot merge delivers entryId without streamId) can still migrate
+  // the records recorded under the live-phase basis.
+  private readonly liveBasisByIndex = new Map<number, string>();
   private prevSessionLive = false;
   private readonly scrollFlows = new ChatScrollFlows({
     getScroller: () => this.chat ?? undefined,
@@ -311,29 +315,10 @@ export class ChatView extends LitElement {
 
   protected override willUpdate(changed: Map<string, unknown>): void {
     // Fork-local: carry explicit-open records across the disclosure-key basis
-    // migration (streamId during the live phase -> entryId at commit) exactly
-    // once per message, before any render resolves those keys. Without this the
-    // commit flip (and every later history merge) orphans mid-turn expansions.
-    for (const message of this.messages) {
-      const streamId = message.streamId;
-      const entryId = message.entryId;
-      if (streamId === undefined || entryId === undefined || this.migratedIdentities.has(streamId)) continue;
-      this.migratedIdentities.add(streamId);
-      for (let partIndex = 0; partIndex < message.parts.length; partIndex++) {
-        const oldBase = transcript.partIntentKey(this.machineId, this.sessionId, streamId, partIndex);
-        const newBase = transcript.partIntentKey(this.machineId, this.sessionId, entryId, partIndex);
-        this.disclosures.migrateExplicitOpen(`thinking:${oldBase}`, `thinking:${newBase}`);
-        this.disclosures.migrateExplicitOpen(`skill:${oldBase}`, `skill:${newBase}`);
-        if (!this.behaviors.rememberDisclosures) {
-          for (const prefix of ["thinking:", "skill:"]) {
-            const value = this.transientDisclosures.get(prefix + oldBase);
-            if (value === undefined) continue;
-            this.transientDisclosures.delete(prefix + oldBase);
-            this.transientDisclosures.set(prefix + newBase, value);
-          }
-        }
-      }
-    }
+    // migration (streamId during the live phase -> entryId at commit) before any
+    // render resolves those keys; see migrateDisclosureIdentities().
+    this.migrateDisclosureIdentities();
+    if (changed.has("messageStart")) this.liveBasisByIndex.clear();
     if (changed.has("transcriptRenderers") || changed.has("machineId") || changed.has("sessionId") || changed.has("workspaceContext")) {
       this.toolRendererSelections = new WeakMap();
       this.groupedMessagesInput = undefined;
@@ -348,6 +333,7 @@ export class ChatView extends LitElement {
       this.carriedGroupOpen.clear();
       this.lastLiveTail = undefined;
       this.migratedIdentities.clear();
+      this.liveBasisByIndex.clear();
       // Sync without carrying over: switching sessions must not fire the
       // live->idle transition logic for the previous session's state.
       this.prevSessionLive = this.isSessionLive();
@@ -687,6 +673,58 @@ export class ChatView extends LitElement {
       anchor: this.groupAnchorKey(group, liveTail),
       toggle: (event) => { this.onDisclosureToggle(disclosureKey, event, defaultOpen); },
     });
+  }
+
+  /**
+   * Fork-local: carry explicit-open records across the disclosure-key basis
+   * migration (streamId during the live phase -> entryId at commit). Two
+   * triggers: a message rendered with both ids (event-path commit), or a
+   * position that streamed under a streamId but now shows an entryId without
+   * one (history-first commit via snapshot merge — history never carries
+   * streamId, so without the position fallback those commits never migrated).
+   */
+  private migrateDisclosureIdentities(): void {
+    this.messages.forEach((message, index) => {
+      const streamId = message.streamId;
+      const entryId = message.entryId;
+      if (streamId !== undefined && entryId !== undefined) {
+        this.migrateStreamIdToEntry(streamId, entryId, message.parts.length);
+        this.liveBasisByIndex.delete(index);
+        return;
+      }
+      if (streamId !== undefined) {
+        this.liveBasisByIndex.set(index, streamId);
+        return;
+      }
+      if (entryId !== undefined) {
+        const live = this.liveBasisByIndex.get(index);
+        if (live !== undefined && !this.migratedIdentities.has(live)) {
+          this.migrateStreamIdToEntry(live, entryId, message.parts.length);
+        }
+        this.liveBasisByIndex.delete(index);
+        return;
+      }
+      this.liveBasisByIndex.delete(index);
+    });
+  }
+
+  private migrateStreamIdToEntry(streamId: string, entryId: string, partCount: number): void {
+    if (this.migratedIdentities.has(streamId)) return;
+    this.migratedIdentities.add(streamId);
+    for (let partIndex = 0; partIndex < partCount; partIndex++) {
+      const oldBase = transcript.partIntentKey(this.machineId, this.sessionId, streamId, partIndex);
+      const newBase = transcript.partIntentKey(this.machineId, this.sessionId, entryId, partIndex);
+      this.disclosures.migrateExplicitOpen(`thinking:${oldBase}`, `thinking:${newBase}`);
+      this.disclosures.migrateExplicitOpen(`skill:${oldBase}`, `skill:${newBase}`);
+      if (!this.behaviors.rememberDisclosures) {
+        for (const prefix of ["thinking:", "skill:"]) {
+          const value = this.transientDisclosures.get(prefix + oldBase);
+          if (value === undefined) continue;
+          this.transientDisclosures.delete(prefix + oldBase);
+          this.transientDisclosures.set(prefix + newBase, value);
+        }
+      }
+    }
   }
 
   /**

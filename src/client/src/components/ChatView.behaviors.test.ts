@@ -806,4 +806,21 @@ describe("live tail disclosure carry-over (fork-local)", () => {
     await view.updateComplete;
     expect(required(view.renderRoot, ".thinking").open).toBe(true);
   });
+
+  it("migrates live-phase expansions when the commit arrives history-first", async () => {
+    const view = await mount();
+    view.isSendingPrompt = true;
+    view.messages = [{ role: "assistant", streamId: "s1", parts: [{ type: "thinking", text: "Plan the work." }] }];
+    view.messageTotal = 1;
+    await view.updateComplete;
+    const thinking = required(view.renderRoot, ".thinking") as HTMLDetailsElement;
+    thinking.open = true; thinking.dispatchEvent(new Event("toggle"));
+    await view.updateComplete;
+    // History-first commit: the snapshot merge delivers entryId only (history
+    // never carries streamId), so the position-based fallback must migrate.
+    view.messages = [{ role: "assistant", entryId: "e9", parts: [{ type: "thinking", text: "Plan the work." }] }];
+    view.messageTotal = 1;
+    await view.updateComplete;
+    expect(required(view.renderRoot, ".thinking").open).toBe(true);
+  });
 });
