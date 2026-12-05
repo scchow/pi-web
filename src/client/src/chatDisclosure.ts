@@ -56,6 +56,18 @@ export class ChatDisclosureController {
     return this.openGroupKeys.has(groupKey);
   }
 
+  /**
+   * Fork-local: move an explicit-open record when a disclosure key's identity
+   * basis migrates (e.g. streamId during the live phase -> entryId at commit),
+   * so recorded expansions survive the key flip.
+   */
+  migrateExplicitOpen(oldKey: string, newKey: string): boolean {
+    if (!this.openGroupKeys.delete(oldKey)) return false;
+    this.openGroupKeys.add(newKey);
+    this.persist();
+    return true;
+  }
+
   applyToggle(groupKey: string, open: boolean, defaultOpen: boolean): boolean {
     const wasOpen = this.isOpen(groupKey, defaultOpen);
     const nextOpenKeys = new Set(this.openGroupKeys);

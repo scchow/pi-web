@@ -780,4 +780,30 @@ describe("live tail disclosure carry-over (fork-local)", () => {
     await view.updateComplete;
     expect(required(view.renderRoot, ".thinking").open).toBe(true);
   });
+
+  it("keeps an expanded thinking panel open across commit AND history merges", async () => {
+    const view = await mount();
+    view.isSendingPrompt = true;
+    view.messages = [{ role: "assistant", streamId: "s1", parts: [{ type: "thinking", text: "Plan the work." }] }];
+    view.messageTotal = 1;
+    await view.updateComplete;
+    const thinking = required(view.renderRoot, ".thinking") as HTMLDetailsElement;
+    thinking.open = true; thinking.dispatchEvent(new Event("toggle"));
+    await view.updateComplete;
+    // Commit via events: entryId arrives alongside streamId -> basis migrates s1 -> e42.
+    view.messages = [{ role: "assistant", entryId: "e42", streamId: "s1", parts: [{ type: "thinking", text: "Plan the work." }] }];
+    view.messageTotal = 1;
+    await view.updateComplete;
+    expect(required(view.renderRoot, ".thinking").open).toBe(true);
+    // History-shaped merge: same message, entryId only (streamId dropped).
+    view.messages = [{ role: "assistant", entryId: "e42", parts: [{ type: "thinking", text: "Plan the work." }] }];
+    view.messageTotal = 1;
+    await view.updateComplete;
+    expect(required(view.renderRoot, ".thinking").open).toBe(true);
+    // And back to the event-shaped representation: basis stays entryId.
+    view.messages = [{ role: "assistant", entryId: "e42", streamId: "s1", parts: [{ type: "thinking", text: "Plan the work." }] }];
+    view.messageTotal = 1;
+    await view.updateComplete;
+    expect(required(view.renderRoot, ".thinking").open).toBe(true);
+  });
 });
