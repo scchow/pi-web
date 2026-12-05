@@ -732,4 +732,52 @@ describe("live tail disclosure carry-over (fork-local)", () => {
     expect(groups[0]?.hasAttribute("open")).toBe(false); // finished tail reverted
     expect(groups[1]?.hasAttribute("open")).toBe(true);  // new live tail open
   });
+
+  it("keeps the tail group open when a later message commits mid-turn", async () => {
+    const view = await mount();
+    view.isSendingPrompt = true;
+    view.messages = [{ role: "assistant", streamId: "st1", parts: [{ type: "thinking", text: "Plan the work." }, { type: "toolCall", toolName: "read", summary: "file.ts" }] }];
+    view.messageTotal = 1;
+    await view.updateComplete;
+    expect(required(view.renderRoot, ".event-group").hasAttribute("open")).toBe(true);
+    // A readable reply commits: the activity group stops being the tail mid-turn.
+    view.messages = [...view.messages, { role: "assistant", entryId: "e2", parts: [{ type: "text", text: "Done." }] }];
+    view.messageTotal = 2;
+    await view.updateComplete;
+    const groups = [...view.renderRoot.querySelectorAll<HTMLDetailsElement>(".event-group")];
+    expect(groups).toHaveLength(1);
+    expect(groups[0]?.hasAttribute("open")).toBe(true);
+  });
+
+  it("keeps the tail closed when it was collapsed mid-turn and then commits", async () => {
+    const view = await mount();
+    view.isSendingPrompt = true;
+    view.messages = [{ role: "assistant", streamId: "st1", parts: [{ type: "thinking", text: "Plan the work." }] }];
+    view.messageTotal = 1;
+    await view.updateComplete;
+    const group = required(view.renderRoot, ".event-group") as HTMLDetailsElement;
+    group.open = false; group.dispatchEvent(new Event("toggle"));
+    await view.updateComplete;
+    view.messages = [...view.messages, { role: "assistant", entryId: "e2", parts: [{ type: "text", text: "Done." }] }];
+    view.messageTotal = 2;
+    await view.updateComplete;
+    expect(required(view.renderRoot, ".event-group").hasAttribute("open")).toBe(false);
+  });
+
+  it("keeps an expanded thinking box open across the partial -> commit flip", async () => {
+    const view = await mount();
+    view.isSendingPrompt = true;
+    view.messages = [{ role: "assistant", streamId: "st1", parts: [{ type: "thinking", text: "Plan the work." }] }];
+    view.messageTotal = 1;
+    await view.updateComplete;
+    const thinking = required(view.renderRoot, ".thinking") as HTMLDetailsElement;
+    thinking.open = true; thinking.dispatchEvent(new Event("toggle"));
+    await view.updateComplete;
+    expect(required(view.renderRoot, ".thinking").open).toBe(true);
+    // Commit: entryId + displayText arrive; streamId is retained through finalization.
+    view.messages = [{ role: "assistant", entryId: "e42", streamId: "st1", parts: [{ type: "thinking", text: "Plan the work.", displayText: "> Plan the work." }, { type: "text", text: "Done." }] }];
+    view.messageTotal = 1;
+    await view.updateComplete;
+    expect(required(view.renderRoot, ".thinking").open).toBe(true);
+  });
 });

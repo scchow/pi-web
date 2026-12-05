@@ -224,7 +224,10 @@ function renderTranscriptMarkdown(context: TranscriptRenderContext, text: string
 }
 
 export function renderPart(context: TranscriptRenderContext, part: ChatPart, message: ChatLine, messageIndex: number, partIndex: number): TemplateResult | null {
-    const intentKey = JSON.stringify([context.machineId, context.sessionId, message.entryId ?? messageIndex, partIndex]);
+    // Fork-local: prefer streamId so the disclosure key survives the partial ->
+    // committed flip (entryId arrives at commit together with displayText, which
+    // would orphan open/close records); history re-fetches fall back to entryId.
+    const intentKey = JSON.stringify([context.machineId, context.sessionId, message.streamId ?? message.entryId ?? messageIndex, partIndex]);
     if (part.type === "customMessage") {
       const fallback = part.parts.map((fallbackPart, index) => renderPart(context, fallbackPart, message, messageIndex, index));
       const renderer = context.transcriptRenderers.find((candidate) => candidate.target === "custom-message" && candidate.customType === part.customType);
