@@ -194,6 +194,9 @@ export class ChatView extends LitElement {
   // Fork-local: streamIds whose disclosure-key basis already migrated to the
   // entryId (commit) — the migration runs once per live message.
   private readonly migratedIdentities = new Set<string>();
+  // Fork-local: marker for DOM-owned disclosure seeding — an element is seeded
+  // from the records once per disclosure key, then owns its open state.
+  private static readonly DISCLOSURE_SEED = Symbol("pi-web-disclosure-seed");
   // Fork-local: message position -> live streamId basis, so a history-first
   // commit (snapshot merge delivers entryId without streamId) can still migrate
   // the records recorded under the live-phase basis.
@@ -357,6 +360,12 @@ export class ChatView extends LitElement {
       if (sessionLive) {
         this.carriedGroupOpen.clear();
         this.lastLiveTail = undefined;
+        // Fork-local: DOM-owned disclosures are seeded once per key, so a new
+        // turn start must re-arm them: a finished tail reverts to its completed
+        // default (carried states are cleared above) on the next render.
+        for (const group of this.renderRoot.querySelectorAll<HTMLElement>(".event-group")) {
+          delete (group as HTMLElement & { [seed: symbol]: string | undefined })[ChatView.DISCLOSURE_SEED];
+        }
       } else {
         this.carryOverLiveTailDisclosure();
       }
@@ -625,6 +634,7 @@ export class ChatView extends LitElement {
       disclosure: {
         isOpen: (key, defaultOpen) => this.isDisclosureOpen(key, defaultOpen),
         toggle: (key, event, defaultOpen) => { this.onDisclosureToggle(key, event, defaultOpen); },
+        seed: (element, key, fallbackOpen) => { this.seedDisclosure(element, key, fallbackOpen); },
       },
       metadataLabel: (message) => this.messageMetaLabel(message),
       actions: this.messageActionController,
@@ -672,7 +682,26 @@ export class ChatView extends LitElement {
       open,
       anchor: this.groupAnchorKey(group, liveTail),
       toggle: (event) => { this.onDisclosureToggle(disclosureKey, event, defaultOpen); },
+      key: disclosureKey,
     });
+  }
+
+  /**
+   * Fork-local: seed an element's open state from the disclosure records on its
+   * FIRST render for a given key, then leave the native <details> in charge of
+   * its own open state. Live-turn re-renders therefore never re-bind ?open and
+   * can never snap a panel the user opened shut mid-turn; records still update
+   * on every toggle (reload persistence + seeding newly created elements).
+   */
+  private seedDisclosure(element: HTMLElement | undefined, key: string, fallbackOpen: boolean): void {
+    if (element === undefined || element === null) return;
+    const marker = element as HTMLElement & { [seed: symbol]: string | undefined };
+    if (marker[ChatView.DISCLOSURE_SEED] === key) return;
+    marker[ChatView.DISCLOSURE_SEED] = key;
+    const carried = this.carriedGroupOpen.get(key);
+    const open = carried ?? this.isDisclosureOpen(key, fallbackOpen);
+    const details = element as HTMLDetailsElement;
+    if (open !== details.open) details.open = open;
   }
 
   /**
