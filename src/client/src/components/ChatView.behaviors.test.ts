@@ -660,3 +660,76 @@ describe("quiet mode", () => {
     expect(required(grown, "summary").textContent).toContain("2 events");
   });
 });
+
+// Fork-local: the live tail group's open state carries over to its completed-state
+// disclosure key at turn end — open stays open, closed stays closed. Explicit
+// toggles supersede the carry-over; a new live turn reverts finished tails.
+describe("live tail disclosure carry-over (fork-local)", () => {
+  const turnMessages = (): ChatLine[] => [
+    { role: "assistant", entryId: "carry-turn", parts: [{ type: "thinking", text: "Plan the work." }, { type: "toolCall", toolName: "read", summary: "file.ts" }] },
+  ];
+
+  it("keeps the live tail group open when the turn completes", async () => {
+    const view = await mount();
+    view.isSendingPrompt = true;
+    view.messages = turnMessages();
+    view.messageTotal = 1;
+    await view.updateComplete;
+    expect(required(view.renderRoot, ".event-group").hasAttribute("open")).toBe(true);
+    view.isSendingPrompt = false;
+    await view.updateComplete;
+    expect(required(view.renderRoot, ".event-group").hasAttribute("open")).toBe(true);
+  });
+
+  it("keeps the tail closed when the user collapsed it while live", async () => {
+    const view = await mount();
+    view.isSendingPrompt = true;
+    view.messages = turnMessages();
+    view.messageTotal = 1;
+    await view.updateComplete;
+    const group = required(view.renderRoot, ".event-group") as HTMLDetailsElement;
+    group.open = false; group.dispatchEvent(new Event("toggle"));
+    await view.updateComplete;
+    view.isSendingPrompt = false;
+    await view.updateComplete;
+    expect(required(view.renderRoot, ".event-group").hasAttribute("open")).toBe(false);
+  });
+
+  it("supersedes the carry-over on an explicit toggle after completion", async () => {
+    const view = await mount();
+    view.isSendingPrompt = true;
+    view.messages = turnMessages();
+    view.messageTotal = 1;
+    await view.updateComplete;
+    view.isSendingPrompt = false;
+    await view.updateComplete;
+    const group = required(view.renderRoot, ".event-group") as HTMLDetailsElement;
+    expect(group.hasAttribute("open")).toBe(true);
+    group.open = false; group.dispatchEvent(new Event("toggle"));
+    await view.updateComplete;
+    expect(required(view.renderRoot, ".event-group").hasAttribute("open")).toBe(false);
+    await view.updateComplete;
+    expect(required(view.renderRoot, ".event-group").hasAttribute("open")).toBe(false);
+  });
+
+  it("reverts the finished tail to collapsed when a new turn starts", async () => {
+    const view = await mount();
+    view.isSendingPrompt = true;
+    view.messages = turnMessages();
+    view.messageTotal = 1;
+    await view.updateComplete;
+    view.isSendingPrompt = false;
+    await view.updateComplete;
+    // New turn: the readable reply flushes the finished group; new activity forms the new tail.
+    view.isSendingPrompt = true;
+    view.messages = [...turnMessages(),
+      { role: "assistant", entryId: "carry-reply", parts: [{ type: "text", text: "Done." }] },
+      { role: "assistant", entryId: "carry-next", parts: [{ type: "toolCall", toolName: "read", summary: "other.ts" }] }];
+    view.messageTotal = 3;
+    await view.updateComplete;
+    const groups = [...view.renderRoot.querySelectorAll<HTMLDetailsElement>(".event-group")];
+    expect(groups).toHaveLength(2);
+    expect(groups[0]?.hasAttribute("open")).toBe(false); // finished tail reverted
+    expect(groups[1]?.hasAttribute("open")).toBe(true);  // new live tail open
+  });
+});

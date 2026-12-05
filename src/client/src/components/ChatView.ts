@@ -179,6 +179,14 @@ export class ChatView extends LitElement {
   @state() private followingLive = false;
   private readonly disclosures = new ChatDisclosureController();
   private readonly transientDisclosures = new Map<string, boolean>();
+  // Fork-local carry-over: the live tail group's effective open state when the
+  // session goes idle, keyed by the group's completed-state disclosure key. The
+  // completed key is brand-new at turn end and would default to collapsed,
+  // snapping shut the group the user was watching. Explicit toggles supersede a
+  // carried entry (deleted in onDisclosureToggle); a new live turn clears the
+  // map so finished tails revert to the collapsed historical default.
+  private readonly carriedGroupOpen = new Map<string, boolean>();
+  private prevSessionLive = false;
   private readonly scrollFlows = new ChatScrollFlows({
     getScroller: () => this.chat ?? undefined,
     onFollowingChange: (following) => { this.followingLive = following; },
@@ -305,6 +313,10 @@ export class ChatView extends LitElement {
     if (changed.has("sessionId") || changed.has("machineId") || (changed.has("behaviors") && !this.behaviors.loadImages)) this.imageGalleryDialog?.close();
     if (changed.has("sessionId") || changed.has("machineId")) {
       this.transientDisclosures.clear();
+      this.carriedGroupOpen.clear();
+      // Sync without carrying over: switching sessions must not fire the
+      // live->idle transition logic for the previous session's state.
+      this.prevSessionLive = this.isSessionLive();
       this.lastOpenQuestionId = undefined;
       this.queuedCopyFailed = false;
     }
@@ -317,6 +329,14 @@ export class ChatView extends LitElement {
     if (changed.has("behaviors")) {
       this.scrollFlows.configure();
       if (this.behaviors.rememberDisclosures) this.disclosures.syncSession(this.sessionId, this.machineId);
+    }
+    // Fork-local: carry the live tail group's effective open state across the
+    // live->completed transition; clear it when a new live turn starts.
+    const sessionLive = this.isSessionLive();
+    if (sessionLive !== this.prevSessionLive) {
+      if (sessionLive) this.carriedGroupOpen.clear();
+      else this.carryOverLiveTailDisclosure();
+      this.prevSessionLive = sessionLive;
     }
   }
 
@@ -607,12 +627,29 @@ export class ChatView extends LitElement {
     // reader opens while work is running, so its identity must not change as it grows.
     const defaultOpen = liveTail && !this.quietMode;
     const disclosureKey = this.groupDisclosureKey(group, liveTail);
-    const open = this.isDisclosureOpen(disclosureKey, defaultOpen);
+    // Fork-local: a carried open state (from the live->completed transition) wins
+    // over the historical default; an explicit toggle deletes the carry-over.
+    const open = this.carriedGroupOpen.get(disclosureKey) ?? this.isDisclosureOpen(disclosureKey, defaultOpen);
     return transcript.renderMessageGroup(this.transcriptRenderContext(), group, liveTail, entryActionHeaders, {
       open,
       anchor: this.groupAnchorKey(group, liveTail),
       toggle: (event) => { this.onDisclosureToggle(disclosureKey, event, defaultOpen); },
     });
+  }
+
+  /**
+   * Fork-local: record the live tail group's effective open state under its
+   * completed-state disclosure key when the session goes idle. Only OPEN is
+   * recorded — closed is already the completed default — so "open stays open,
+   * closed stays closed" across the turn-end transition.
+   */
+  private carryOverLiveTailDisclosure(): void {
+    const groups = this.groupedMessages();
+    const last = groups.at(-1);
+    if (last === undefined || last.kind !== "group") return;
+    const liveKey = this.groupDisclosureKey(last, true);
+    if (!this.isDisclosureOpen(liveKey, !this.quietMode)) return;
+    this.carriedGroupOpen.set(this.groupDisclosureKey(last, false), true);
   }
 
   private messageMetaLabel(message: ChatLine): string {
@@ -640,9 +677,11 @@ export class ChatView extends LitElement {
     const details = event.currentTarget;
     if (!(details instanceof HTMLDetailsElement)) return;
     const changed = this.isDisclosureOpen(key, defaultOpen) !== details.open;
+    // Fork-local: an explicit choice supersedes any carried live-tail state.
+    const carried = this.carriedGroupOpen.delete(key);
     if (this.behaviors.rememberDisclosures) this.disclosures.applyToggle(key, details.open, defaultOpen);
     else this.transientDisclosures.set(key, details.open);
-    if (changed) this.requestUpdate();
+    if (changed || carried) this.requestUpdate();
   }
 
   private get handlesScrollIntent(): boolean {
