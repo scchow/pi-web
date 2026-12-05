@@ -28,6 +28,13 @@ it("preserves part order and disclosure state when interleaving activity and ord
   await view.updateComplete;
   const message = view.renderRoot.querySelector(".group-msg");
   if (message === null) throw new Error("Activity message was not rendered");
+  // Fork-local: thinking panels start collapsed — open them so their bodies
+  // render, then the part-order assertion below sees every formatted-text.
+  for (const thinking of message.querySelectorAll<HTMLDetailsElement>(".thinking")) {
+    thinking.open = true;
+    thinking.dispatchEvent(new Event("toggle"));
+  }
+  await view.updateComplete;
   expect([...message.querySelectorAll<FormattedText>("formatted-text")].map((element) => element.text)).toEqual([
     "Plan", "Context", "More context", "Continue",
   ]);

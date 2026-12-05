@@ -231,10 +231,13 @@ export function renderPart(context: TranscriptRenderContext, part: ChatPart, mes
       if (text === "") return null;
       if (part.type === "thinking") {
         const disclosureKey = `thinking:${intentKey}`;
-        const open = context.disclosure.isOpen(disclosureKey, true);
+        // Fork-local deviation (scchow/pi-web): thinking panels start COLLAPSED
+        // (the pre-v1.202610.5 behavior, per user preference); explicit opens and
+        // closes are still remembered per session via the disclosure snapshot.
+        const open = context.disclosure.isOpen(disclosureKey, false);
         return html`
           <details class="part thinking ui-transcript-surface ui-transcript-activity" ?open=${live(open)}
-            @toggle=${(event: Event) => { context.disclosure.toggle(disclosureKey, event, true); }}>
+            @toggle=${(event: Event) => { context.disclosure.toggle(disclosureKey, event, false); }}>
             <summary class="ui-transcript-disclosure ui-transcript-heading"><svg class="thinking-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 14a5 5 0 1 1 8-1H9l-3 2v-1Z"/><circle cx="4" cy="17" r="1"/></svg>${messages.t("thinking")}</summary>
             ${open ? html`<formatted-text .imagesEnabled=${context.behaviors.loadImages} .codeBlocks=${context.behaviors.codeBlocks} .intentKey=${intentKey} .contentRendering=${context.contentRendering} .machineId=${context.machineId} .workspaceContext=${context.workspaceContext} .text=${text}></formatted-text>` : nothing}
           </details>
