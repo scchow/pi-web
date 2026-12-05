@@ -217,11 +217,17 @@ function renderMessageMenu(context: TranscriptRenderContext, message: ChatLine, 
   `;
 }
 
+/** Disclosure-key base for one message part; identity basis chosen by the caller. */
+export function partIntentKey(machineId: string, sessionId: string, identity: string | number, partIndex: number): string {
+  return JSON.stringify([machineId, sessionId, identity, partIndex]);
+}
+
 export function renderPart(context: TranscriptRenderContext, part: ChatPart, message: ChatLine, messageIndex: number, partIndex: number): TemplateResult | null {
-    // Fork-local: prefer streamId so the disclosure key survives the partial ->
-    // committed flip (entryId arrives at commit together with displayText, which
-    // would orphan open/close records); history re-fetches fall back to entryId.
-    const intentKey = JSON.stringify([context.machineId, context.sessionId, message.streamId ?? message.entryId ?? messageIndex, partIndex]);
+    // Fork-local: entryId first (the durable identity both the event-path and
+    // history-path committed messages share), streamId only for the live partial
+    // (entryId arrives at commit). The streamId->entryId basis migration at commit
+    // happens in ChatView (migratedIdentities), so expansions survive the flip.
+    const intentKey = partIntentKey(context.machineId, context.sessionId, message.entryId ?? message.streamId ?? messageIndex, partIndex);
     if (part.type === "customMessage") {
       const fallback = part.parts.map((fallbackPart, index) => renderPart(context, fallbackPart, message, messageIndex, index));
       const renderer = context.transcriptRenderers.find((candidate) => candidate.target === "custom-message" && candidate.customType === part.customType);

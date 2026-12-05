@@ -191,6 +191,9 @@ export class ChatView extends LitElement {
   // appears at commit) and its effective open state, so the group keeps its state
   // when a later message commits and it stops being the tail mid-turn.
   private lastLiveTail: { startIndex: number; firstIdentity: string; open: boolean } | undefined;
+  // Fork-local: streamIds whose disclosure-key basis already migrated to the
+  // entryId (commit) — the migration runs once per live message.
+  private readonly migratedIdentities = new Set<string>();
   private prevSessionLive = false;
   private readonly scrollFlows = new ChatScrollFlows({
     getScroller: () => this.chat ?? undefined,
@@ -307,6 +310,30 @@ export class ChatView extends LitElement {
   }
 
   protected override willUpdate(changed: Map<string, unknown>): void {
+    // Fork-local: carry explicit-open records across the disclosure-key basis
+    // migration (streamId during the live phase -> entryId at commit) exactly
+    // once per message, before any render resolves those keys. Without this the
+    // commit flip (and every later history merge) orphans mid-turn expansions.
+    for (const message of this.messages) {
+      const streamId = message.streamId;
+      const entryId = message.entryId;
+      if (streamId === undefined || entryId === undefined || this.migratedIdentities.has(streamId)) continue;
+      this.migratedIdentities.add(streamId);
+      for (let partIndex = 0; partIndex < message.parts.length; partIndex++) {
+        const oldBase = transcript.partIntentKey(this.machineId, this.sessionId, streamId, partIndex);
+        const newBase = transcript.partIntentKey(this.machineId, this.sessionId, entryId, partIndex);
+        this.disclosures.migrateExplicitOpen(`thinking:${oldBase}`, `thinking:${newBase}`);
+        this.disclosures.migrateExplicitOpen(`skill:${oldBase}`, `skill:${newBase}`);
+        if (!this.behaviors.rememberDisclosures) {
+          for (const prefix of ["thinking:", "skill:"]) {
+            const value = this.transientDisclosures.get(prefix + oldBase);
+            if (value === undefined) continue;
+            this.transientDisclosures.delete(prefix + oldBase);
+            this.transientDisclosures.set(prefix + newBase, value);
+          }
+        }
+      }
+    }
     if (changed.has("transcriptRenderers") || changed.has("machineId") || changed.has("sessionId") || changed.has("workspaceContext")) {
       this.toolRendererSelections = new WeakMap();
       this.groupedMessagesInput = undefined;
@@ -320,6 +347,7 @@ export class ChatView extends LitElement {
       this.transientDisclosures.clear();
       this.carriedGroupOpen.clear();
       this.lastLiveTail = undefined;
+      this.migratedIdentities.clear();
       // Sync without carrying over: switching sessions must not fire the
       // live->idle transition logic for the previous session's state.
       this.prevSessionLive = this.isSessionLive();
