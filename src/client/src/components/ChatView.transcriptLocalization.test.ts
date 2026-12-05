@@ -60,7 +60,9 @@ it("updates metadata, role headings and part disclosures without replacing contr
   await view.updateComplete;
   const thinking = required(root.querySelector<HTMLDetailsElement>(".thinking"));
   const skill = required(root.querySelector<HTMLDetailsElement>(".skill-invocation"));
-  skill.open = true; skill.dispatchEvent(new Event("toggle")); await view.updateComplete;
+  // Fork-local: thinking panels start collapsed — open it alongside the skill slice.
+  skill.open = true; skill.dispatchEvent(new Event("toggle"));
+  thinking.open = true; thinking.dispatchEvent(new Event("toggle")); await view.updateComplete;
   const menu = required(root.querySelector<MessageActionsMenu>("pi-message-actions-menu"));
   await menu.updateComplete;
   const trigger = required(menu.shadowRoot?.querySelector("button"));
