@@ -45,7 +45,10 @@ for (const visualEffects of [true, false]) {
     const summary = reasoning.locator(":scope > summary");
 
     for (const open of [true, false]) {
-      if (!open) await summary.click();
+      // Fork default (aa1bc691): thinking panels start collapsed, so drive the
+      // toggle from the current state instead of assuming upstream's open default.
+      const isOpen = await reasoning.evaluate((el: HTMLDetailsElement) => el.open);
+      if (isOpen !== open) await summary.click();
       await expect(reasoning).toHaveJSProperty("open", open);
       await trigger.scrollIntoViewIfNeeded();
       const messageBox = await box(message);
