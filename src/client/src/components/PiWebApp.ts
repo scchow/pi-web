@@ -84,7 +84,7 @@ import { BrowserResumeController } from "../appShell/browserResumeController";
 import { NavigationSectionsController, type NavigationSection } from "../appShell/navigationState";
 import { PanelCollapseController, mainViewClass } from "../appShell/panelCollapseController";
 import { PanelResizeController, type PanelResizeConstraints, type ResizablePanelSide } from "../appShell/panelResizeController";
-import { isCreatingSessionId, parseMainView, readRoute, resolveAppRoute, routeMatchesWorkspaceIdentity, writeRoute, type AppRoute, type ParsedAppRoute, type WorkspaceRouteIdentity } from "../route";
+import { isInitialHistoryEntry, isCreatingSessionId, parseMainView, readRoute, resolveAppRoute, routeMatchesWorkspaceIdentity, writeRoute, type AppRoute, type ParsedAppRoute, type WorkspaceRouteIdentity } from "../route";
 import { resolvePluginNavigation } from "../pluginNavigation";
 import { readSettingsSection, writeSettingsSection, type SettingsSection } from "../settingsRoute";
 import { hintPreferences, shortcutLeader, withShortcutLeader } from "../shortcutLeader";
@@ -519,6 +519,11 @@ export class PiWebApp extends LitElement {
     // overlay, not a route — back dismisses the top dialog instead of
     // navigating (the URL never changes when dialogs open).
     if (this.closeTopDialogForBack()) return;
+    // Fork-local port of c0e6e854: the initial document entry is the app's base
+    // state (writeRoute replaces it instead of pushing). Back from there leaves
+    // the page, so do not treat it as a route change; otherwise transient states
+    // would be committed and back would close the chat instead of leaving.
+    if (isInitialHistoryEntry()) return;
     void this.withChatScrollTransition(async () => {
       this.restoreSettingsRoute();
       await this.restoreRoute(false);
@@ -542,10 +547,13 @@ export class PiWebApp extends LitElement {
     if (state.machineDialogOpen) { this.setState({ machineDialogOpen: false }); return true; }
     if (state.projectDialogOpen) { this.setState({ projectDialogOpen: false }); return true; }
     if (this.sessionCleanupDialog !== undefined) { this.closeSessionCleanupDialog(); return true; }
-    if (state.pendingDialogs.length > 0) {
-      const top = state.pendingDialogs[state.pendingDialogs.length - 1];
-      void this.handleCancelDialog(top.dialogId);
-      return true;
+    const pending = state.pendingDialogs;
+    if (pending.length > 0) {
+      const top = pending[pending.length - 1];
+      if (top !== undefined) {
+        void this.handleCancelDialog(top.dialogId);
+        return true;
+      }
     }
     return false;
   }

@@ -88,10 +88,12 @@ describe("route helpers", () => {
       expect(resolved.view).toBe(view);
       expect(resolver.mock.calls).toEqual(tool === undefined ? [] : [[tool]]);
 
-      const { pushed } = installWindow("http://localhost/app");
+      // Fork-local port (c0e6e854): the initial document entry (empty search)
+      // is REPLACED, not pushed — back never unwinds the very first selection.
+      const { pushed, replaced } = installWindow("http://localhost/app");
       writeRoute(resolved);
-      expect(pushed).toHaveLength(1);
-      const written = new URL(pushed[0] ?? "");
+      expect([...pushed, ...replaced]).toHaveLength(1);
+      const written = new URL(pushed[0] ?? replaced[0] ?? "");
       expect(written.searchParams.get("view")).toBe(view);
       installWindow(written.href);
       expect(readRoute().view).toBe(view);

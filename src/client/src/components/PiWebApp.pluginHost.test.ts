@@ -2617,7 +2617,9 @@ describe("PiWebApp plugin host", () => {
     await expect(createPluginRuntimeContext(app).navigate({ projectId: "missing-project", view: "chat" })).resolves.toBeUndefined();
     expect(browser.url.searchParams.get("project")).toBe("missing-project");
     expect(callAppMethod(app, "sessionEmptyMessage")).toContain("Project not found: missing-project");
-    expect(browser.pushed).toHaveLength(1);
+    // Fork-local port (c0e6e854): navigate() from the initial document entry
+    // replaces it instead of pushing (back never unwinds the first selection).
+    expect([...browser.pushed, ...browser.replaced]).toHaveLength(1);
   });
 
   it("leaves malformed tool IDs to the host's unavailable UI rather than rejecting", async () => {

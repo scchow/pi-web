@@ -535,8 +535,11 @@ it("scopes application queries per contribution and refreshes restored queries w
   const defaultNavigation = contexts.at(-1)?.navigation;
   expect(defaultNavigation?.query).toEqual({});
   const pushes = vi.spyOn(window.history, "pushState");
+  const replaces = vi.spyOn(window.history, "replaceState");
   defaultNavigation?.patch?.({ page: "history", offset: 20 });
-  expect(pushes).toHaveBeenCalledOnce();
+  // Fork-local port (c0e6e854): the first route write REPLACES the initial
+  // document entry instead of pushing on top of it.
+  expect(pushes.mock.calls.length + replaces.mock.calls.length).toBe(1);
   expect(Object.fromEntries(new URL(window.location.href).searchParams)).toMatchObject({
     tool: "probe:workspace.probe", "probe.workspace.probe--page": "history", "probe.workspace.probe--offset": "20",
   });
