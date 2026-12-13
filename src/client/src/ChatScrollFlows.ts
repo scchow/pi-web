@@ -436,18 +436,7 @@ export class ChatScrollFlows {
       scroller.scrollTop = scroller.scrollHeight;
       return { status: "bottom" } as const;
     }
-    // Fork-local (rebased from fork main 2026-08-18, 6fb94ac2): a card taller
-    // than the visible area (e.g. a long command title on a narrow phone)
-    // would leave the action buttons below the fold when top-aligned. Fall
-    // back to bottom-alignment so Yes/No are always reachable; the user can
-    // scroll up for the beginning of the text.
-    const formRect = form.getBoundingClientRect();
-    const scrollerRect = scroller.getBoundingClientRect();
-    if (formRect.height > scrollerRect.height) {
-      scroller.scrollTop += formRect.bottom - scrollerRect.bottom;
-    } else {
-      scroller.scrollTop += formRect.top - scrollerRect.top;
-    }
+    scroller.scrollTop += form.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
     return { status: "restored" } as const;
   }
 
