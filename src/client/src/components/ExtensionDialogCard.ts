@@ -404,7 +404,10 @@ export class ExtensionDialogCard extends LitElement {
     }
     .header-status { min-width: 0; max-inline-size: 50%; overflow-wrap: anywhere; }
     .closed-card .card-header { gap: 8px; padding-block: 6px; }
-    .closed-actions { display: flex; flex: 0 1 auto; min-width: 0; }
+    /* The fork's stacked (.card-header column) layout stretches the closed
+       card's action row full width; without this the Dismiss button lands on
+       the left while every other dialog button is right-aligned. */
+    .closed-actions { display: flex; flex: 0 1 auto; min-width: 0; justify-content: flex-end; }
     .closed-actions .secondary-action { overflow-wrap: anywhere; }
     .answer-visibility { flex: 0 0 auto; }
     .dialog-message {
