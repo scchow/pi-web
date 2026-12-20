@@ -21,7 +21,7 @@ export type ExtensionDialogCancelCallback = (dialogId: string) => void | Promise
 export type ExtensionDialogDismissCallback = (dialogId: string) => void;
 
 const COUNTDOWN_TICK_MS = 1_000;
-const AUTO_DISMISS_SECONDS = 10;
+const AUTO_DISMISS_SECONDS = 3;
 
 /** Header status label for a closed extension dialog. */
 export function extensionDialogCloseLabel(reason: ExtensionDialogCloseReason): string {
