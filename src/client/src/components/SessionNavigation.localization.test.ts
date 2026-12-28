@@ -126,7 +126,7 @@ it("updates notification chrome, announcements and regional time without changin
   await settle(view);
   const toggle = required(view, ".notification-toggle", HTMLButtonElement);
   const announcement = required(view, "[data-announcement-id]", HTMLElement);
-  toggle.click(); toggle.focus();
+  toggle.focus();
   for (const language of ["en-XA", "ar-XB", "en"]) {
     await localization.setPreferences({ language, formatLocale: "ar-EG", timeZone: "Asia/Tokyo", hourCycle: "h23" });
     await settle(view);

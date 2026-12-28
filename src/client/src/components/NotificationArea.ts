@@ -64,7 +64,7 @@ export class NotificationArea extends LitElement {
   @property() contextKey = "";
   @property({ attribute: false }) groups: readonly NotificationGroup[] = [];
   @property({ attribute: false }) onActionError: (error: unknown) => void = (error) => { console.error("Notification action failed", error); };
-  @state() private collapsedContexts: ReadonlySet<string> = new Set();
+  @state() private expandedContexts: ReadonlySet<string> = new Set();
   @state() private pendingActions: ReadonlySet<string> = new Set();
   @state() private retainedEmptyContext: string | undefined;
   // Keep occurrence identities across optimistic removals, refresh gaps and navigation.
@@ -76,7 +76,7 @@ export class NotificationArea extends LitElement {
 
   private get items(): readonly NotificationItem[] { return this.groups.flatMap((group) => group.items); }
   private get discardedCount(): number { return this.groups.reduce((total, group) => total + (group.discardedCount ?? 0), 0); }
-  private get collapsed(): boolean { return this.collapsedContexts.has(this.contextKey); }
+  private get collapsed(): boolean { return !this.expandedContexts.has(this.contextKey); }
   private get clearing(): boolean { return this.pendingActions.has(`clear:${this.contextKey}`); }
   private get hasContent(): boolean {
     return this.items.length + this.discardedCount > 0 || this.groups.some((group) => group.pending === true)
@@ -127,10 +127,10 @@ export class NotificationArea extends LitElement {
   }
 
   private setCollapsed(collapsed: boolean): void {
-    const next = new Set(this.collapsedContexts);
-    if (collapsed) next.add(this.contextKey);
-    else next.delete(this.contextKey);
-    this.collapsedContexts = next;
+    const next = new Set(this.expandedContexts);
+    if (collapsed) next.delete(this.contextKey);
+    else next.add(this.contextKey);
+    this.expandedContexts = next;
   }
 
   override render() {

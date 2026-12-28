@@ -30,6 +30,10 @@ async function settle(view: NotificationArea) {
   await view.updateComplete;
   await view.updateComplete;
 }
+async function expand(view: NotificationArea) {
+  required(view, ".notification-toggle").click();
+  await settle(view);
+}
 function deferred() {
   let resolve: () => void = () => { throw new Error("Deferred promise not initialized"); };
   let reject: (error: Error) => void = () => { throw new Error("Deferred promise not initialized"); };
@@ -50,7 +54,7 @@ describe("NotificationArea", () => {
     ];
     const view = await mount(groups);
     view.contextKey = "local/no-session"; await settle(view);
-    required(view, ".notification-toggle").click(); await settle(view);
+    expect(required(view, ".notification-list").hidden).toBe(true);
     for (const language of ["en", "en-XA", "ar-XB"]) {
       await localization.setPreferences({ language, formatLocale: "en" }); await settle(view);
       for (const [severity, count] of [["error", 1], ["warning", 2], ["info", 1]] as const) {
@@ -78,7 +82,6 @@ describe("NotificationArea", () => {
 
   it.each(["browser", "server", "session"] as const)("a new %s error reopens without moving focus, but other severities do not", async (source) => {
     const view = await mount();
-    required(view, ".notification-toggle").click(); await settle(view);
     const input = document.createElement("input"); document.body.append(input); input.focus();
     for (const severity of ["info", "warning", "error"] as const) {
       view.groups = [group([{ ...notification, id: `${source}:${severity}`, severity, source }])]; await settle(view);
@@ -105,23 +108,27 @@ describe("NotificationArea", () => {
     expect(required(view, ".notification-list").hidden).toBe(true);
   });
 
-  it("remembers collapse per context and recognizes new daemon/source-qualified occurrences", async () => {
-    const view = await mount([group([{ ...notification, id: "local:daemon-a:1", severity: "error" }])]);
-    required(view, ".notification-toggle").click(); await settle(view);
-    view.contextKey = "remote/project";
-    view.groups = [group([{ ...notification, id: "remote:daemon-a:1", severity: "error" }])]; await settle(view);
-    expect(required(view, ".notification-list").hidden).toBe(false);
-    view.contextKey = "local/project/workspace/session";
-    view.groups = [group([{ ...notification, id: "local:daemon-a:1", severity: "error" }])]; await settle(view);
+  it("defaults to collapsed per context and remembers explicit expansion", async () => {
+    const view = await mount([group([{ ...notification, id: "local:1", severity: "warning" }])]);
     expect(required(view, ".notification-list").hidden).toBe(true);
-    view.groups = [group([{ ...notification, id: "local:daemon-b:1", severity: "error" }])]; await settle(view);
+    await expand(view);
     expect(required(view, ".notification-list").hidden).toBe(false);
+    view.contextKey = "remote/project";
+    view.groups = [group([{ ...notification, id: "remote:1", severity: "warning" }])]; await settle(view);
+    expect(required(view, ".notification-list").hidden).toBe(true);
+    view.contextKey = "local/project/workspace/session";
+    view.groups = [group([{ ...notification, id: "local:1", severity: "warning" }])]; await settle(view);
+    expect(required(view, ".notification-list").hidden).toBe(false);
+    view.contextKey = "remote/project";
+    view.groups = [group([{ ...notification, id: "remote:1", severity: "warning" }])]; await settle(view);
+    expect(required(view, ".notification-list").hidden).toBe(true);
   });
 
   it.each([".notification-row-dismiss", ".notification-clear"])("recovers header focus when %s empties the area, then releases it on exit", async (selector) => {
     const view = await mount();
     const dismiss = vi.fn(() => { view.groups = []; });
     view.groups = [group([{ ...notification, dismiss }], { clear: dismiss })]; await settle(view);
+    await expand(view);
     const button = required(view, selector); button.focus(); button.click(); await settle(view);
     expect(dismiss).toHaveBeenCalledOnce();
     expect(view.shadowRoot?.activeElement).toBe(required(view, "[data-notification-focus='header']"));
@@ -134,6 +141,7 @@ describe("NotificationArea", () => {
     const next = { ...notification, id: "session:2" };
     const view = await mount();
     view.groups = [group([{ ...notification, dismiss: () => { view.groups = [group([next])]; } }, next])]; await settle(view);
+    await expand(view);
     const button = required(view, ".notification-row-dismiss"); button.focus(); button.click(); await settle(view);
     expect(view.shadowRoot?.activeElement).toBe(required(view, '[data-notification-id="session:2"]'));
   });
@@ -141,6 +149,7 @@ describe("NotificationArea", () => {
   it("does not steal focus back after the user leaves during a pending action", async () => {
     const pending = deferred();
     const view = await mount([group([{ ...notification, dismiss: () => pending.promise }])]);
+    await expand(view);
     const button = required(view, ".notification-row-dismiss"); button.focus(); button.click();
     // Native disabling can blur before the user picks another focus target.
     button.blur();
@@ -152,6 +161,7 @@ describe("NotificationArea", () => {
   it("does not recover old action focus into another context", async () => {
     const pending = deferred();
     const view = await mount([group([{ ...notification, dismiss: () => pending.promise }])]);
+    await expand(view);
     const button = required(view, ".notification-row-dismiss"); button.focus(); button.click();
     view.contextKey = "other"; view.groups = [group([{ ...notification, id: "other:1" }])]; await settle(view);
     pending.resolve(); await settle(view);
@@ -183,6 +193,7 @@ describe("NotificationArea", () => {
     const error = new Error("Retry failed");
     const retry = vi.fn(() => Promise.reject(error)); const dismiss = vi.fn();
     const view = await mount([group([{ ...notification, source: "browser", retry, dismiss }])]);
+    await expand(view);
     required(view, ".notification-retry").click();
     await vi.waitFor(() => { expect(view.onActionError).toHaveBeenCalledWith(error); }); await settle(view);
     expect(dismiss).not.toHaveBeenCalled();
@@ -194,6 +205,7 @@ describe("NotificationArea", () => {
   it.each(["success", "replacement", "rejection"] as const)("recovers keyboard focus after asynchronous Retry %s", async (outcome) => {
     const pending = deferred();
     const view = await mount([group([{ ...notification, retry: () => pending.promise }])]);
+    await expand(view);
     const button = required(view, ".notification-retry"); button.focus(); button.click(); await settle(view);
     expect(button.hasAttribute("disabled")).toBe(true);
     if (outcome === "success") view.groups = [];
