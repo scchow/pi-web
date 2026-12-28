@@ -185,6 +185,17 @@ describe("extension-dialog-card closed outcome", () => {
     expect(onDismiss).toHaveBeenCalledWith("dlg-1");
   });
 
+  it("keeps the full settled title available for the compact heading", async () => {
+    const title = "Shell redirect: for d in /home/ubuntu/github/local-llm-stack/third_party/pi-web /app; do …";
+    const card = new ExtensionDialogCard();
+    card.outcome = closedDialog("answered", true, openDialog({ title }));
+    document.body.append(card);
+    await card.updateComplete;
+    const heading = requiredElement(renderRoot(card).querySelector("h2"), "settled dialog heading");
+    expect(heading.textContent).toBe(title);
+    expect(heading.getAttribute("title")).toBe(title);
+  });
+
   it.each(["fake-secret <img> العربية", "", "first line\nsecond line"])("hides input %j until the eye icon is clicked and can hide it again", async (answer) => {
     const card = new ExtensionDialogCard();
     card.outcome = closedDialog("answered", answer, openDialog({ kind: "input" }));
