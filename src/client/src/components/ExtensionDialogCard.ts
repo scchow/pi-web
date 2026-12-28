@@ -221,7 +221,7 @@ export class ExtensionDialogCard extends LitElement {
     return html`
       <article class="ui-transcript-surface card closed-card" aria-labelledby="extension-dialog-closed-heading">
         <header class="ui-transcript-card-header card-header">
-          <h2 id="extension-dialog-closed-heading" dir="auto">${closed.dialog.title}</h2>
+          <h2 id="extension-dialog-closed-heading" dir="auto" title=${closed.dialog.title}>${closed.dialog.title}</h2>
           <span class=${`ui-transcript-card-status header-status ${closed.reason} ${closed.reason === "answered" ? "ui-transcript-card-status--success" : closed.reason === "cancelled" ? "" : "ui-transcript-card-status--warning"}`}>${extensionDialogCloseLabel(closed.reason)}</span>
           <div class="closed-actions">
             ${canReveal ? html`
@@ -247,13 +247,15 @@ export class ExtensionDialogCard extends LitElement {
             <button class="ui-button ui-button--compact secondary-action" type="button" @click=${() => { this.dismissClosed(closed); }}>${messages.t("dismiss")}</button>
           </div>
         </header>
-        <p id="extension-dialog-answer" class="closed-summary" dir="auto">${extensionDialogCloseSummary(closed, this.answerVisible)}</p>
-        ${!this.autoDismissCancelled && this.onDismiss !== undefined ? html`
-          <div class="auto-dismiss">
-            <span>${messages.t("autoDismiss", { seconds: this.dismissSeconds })}</span>
-            <button class="ui-button ui-button--compact" type="button" @click=${() => { this.keepVisible(); }}>${messages.t("keepVisible")}</button>
-          </div>
-        ` : null}
+        <div class="closed-details">
+          <p id="extension-dialog-answer" class="closed-summary" dir="auto">${extensionDialogCloseSummary(closed, this.answerVisible)}</p>
+          ${!this.autoDismissCancelled && this.onDismiss !== undefined ? html`
+            <div class="auto-dismiss">
+              <span>${messages.t("autoDismiss", { seconds: this.dismissSeconds })}</span>
+              <button class="ui-button ui-button--compact" type="button" @click=${() => { this.keepVisible(); }}>${messages.t("keepVisible")}</button>
+            </div>
+          ` : null}
+        </div>
       </article>
     `;
   }
@@ -361,6 +363,7 @@ export class ExtensionDialogCard extends LitElement {
       font: 14px var(--pi-font, system-ui, sans-serif);
       container-type: inline-size;
     }
+    :host(.closed-dialog-card) { margin-bottom: 8px; }
     /* Local port of the 2026-10-12 below-the-fold guard (561db6ef) onto the
        2026-12 upstream card restructure: the base theme owns the card chrome
        (.ui-transcript-surface / .ui-transcript-card-header), so only the
@@ -403,11 +406,28 @@ export class ExtensionDialogCard extends LitElement {
       overflow-y: auto;
     }
     .header-status { min-width: 0; max-inline-size: 50%; overflow-wrap: anywhere; }
-    .closed-card .card-header { gap: 8px; padding-block: 6px; }
-    /* The fork's stacked (.card-header column) layout stretches the closed
-       card's action row full width; without this the Dismiss button lands on
-       the left while every other dialog button is right-aligned. */
-    .closed-actions { display: flex; flex: 0 1 auto; min-width: 0; justify-content: flex-end; }
+    .closed-card .card-header {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 8px;
+      flex: 0 0 auto;
+      padding: 6px 10px;
+    }
+    .closed-card h2 {
+      flex: 1 1 160px;
+      max-height: none;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .closed-card .header-status {
+      flex: 0 1 auto;
+      max-inline-size: none;
+    }
+    /* Keep settled actions inline; the header wraps only when space runs out. */
+    .closed-actions { display: flex; flex: 0 0 auto; min-width: 0; align-items: center; gap: 4px; justify-content: flex-end; margin-left: auto; }
     .closed-actions .secondary-action { overflow-wrap: anywhere; }
     .answer-visibility { flex: 0 0 auto; }
     .dialog-message {
@@ -444,26 +464,42 @@ export class ExtensionDialogCard extends LitElement {
       padding: 12px 16px;
     }
     .dialog-message + .dialog-footer, .dialog-options + .dialog-footer { border-top: 0; }
-    .auto-dismiss {
+    .closed-details {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
+      justify-content: space-between;
+      gap: 4px 12px;
+      flex: 0 1 auto;
+      min-width: 0;
+      padding: 6px 10px;
+    }
+    .auto-dismiss {
+      display: flex;
+      flex: 0 1 auto;
+      flex-wrap: wrap;
+      align-items: center;
       justify-content: flex-end;
-      gap: 0 8px;
-      padding: 0 16px 12px;
+      gap: 0 6px;
+      padding: 0;
       color: var(--pi-muted);
-      font-size: 13px;
+      font-size: 12px;
     }
     .closed-summary {
+      flex: 1 1 auto;
+      min-width: 0;
       margin: 0;
-      padding: 12px 16px;
+      padding: 0;
       color: var(--pi-muted);
       font-size: 13px;
-      line-height: 1.4;
+      line-height: 1.35;
       white-space: pre-wrap;
       overflow-wrap: anywhere;
     }
     @container (max-width: 580px) {
+      .closed-card h2 { flex-basis: 100%; }
+      .closed-card .header-status { flex: 1 1 auto; text-align: start; }
+      .closed-details { align-items: flex-start; }
       .primary-action { min-height: 42px; }
       /* Narrow screens: long approval text caps here and scrolls; the h2 title
          is bounded by the base .card/.card-header flex layout above (stacked,
