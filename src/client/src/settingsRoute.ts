@@ -23,6 +23,8 @@ export function parseSettingsSection(value: string | null): SettingsSection | un
   if (value === "general" || value === "appearance") return "general";
   if (value === "language" || value === "chat" || value === "files" || value === "network") return value;
   if (value === "sessiond" || value === "sessions") return "sessiond";
+  // Deprecated upstream route: the standalone plugins section is now packages;
+  // retain the old URL as a compatibility alias (7c4058dd).
   if (value === "packages" || value === "pi-packages" || value === "plugins") return "packages";
   if (value === "mcp") return "mcp";
   if (value === "shortcuts" || value === "keyboard" || value === "keyboard-shortcuts") return "shortcuts";

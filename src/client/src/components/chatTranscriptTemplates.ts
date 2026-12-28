@@ -57,7 +57,7 @@ export interface TranscriptRenderContext {
      * user opened shut mid-turn. The record still updates on every toggle for
      * reload persistence and for seeding newly created elements.
      */
-    seed: (element: HTMLElement | undefined, key: string, fallbackOpen: boolean) => void;
+    seed: (element: Element | undefined, key: string, fallbackOpen: boolean) => void;
   };
   metadataLabel: (message: ChatLine) => string;
   actions: ChatMessageActionController;
@@ -111,7 +111,7 @@ export function renderToolImageOutputs(context: TranscriptRenderContext, group: 
           `)}
         </div>
         ${outputs.length === 1 ? null : html`
-          <details class="image-output-sources" ref=${ref((el: Element | undefined) => context.disclosure.seed(el as HTMLElement | undefined, sourcesKey, sourcesOpen))} @toggle=${(event: Event) => { context.disclosure.toggle(sourcesKey, event, false); }}>
+          <details class="image-output-sources" ref=${ref((el: Element | undefined) => { context.disclosure.seed(el, sourcesKey, sourcesOpen); })} @toggle=${(event: Event) => { context.disclosure.toggle(sourcesKey, event, false); }}>
             <summary class="ui-transcript-disclosure">${messages.t("sources", { count: outputs.length })}</summary>
             ${sourcesOpen ? outputs.map((output, outputIndex) => html`<section class="image-output-source" aria-label=${messages.t("output", { index: outputIndex + 1 })}>
               ${renderFramedMessage(context, output.message, `image-source:${String(output.index)}`, output.index, entryActionHeaders, undefined, {
@@ -144,7 +144,7 @@ export function renderMessageGroup(context: TranscriptRenderContext, group: Extr
     const { messages, startIndex } = group;
     const { open, anchor, toggle } = disclosure;
     return html`
-      <details class=${`${chatMessageGroupClassName(live)} ui-transcript-surface ui-transcript-activity`} data-index=${startIndex} data-scroll-anchor-id=${anchor ?? nothing} ref=${ref((el: Element | undefined) => context.disclosure.seed(el as HTMLElement | undefined, disclosure.key, open))} @toggle=${toggle}>
+      <details class=${`${chatMessageGroupClassName(live)} ui-transcript-surface ui-transcript-activity`} data-index=${startIndex} data-scroll-anchor-id=${anchor ?? nothing} ref=${ref((el: Element | undefined) => { context.disclosure.seed(el, disclosure.key, open); })} @toggle=${toggle}>
         <summary class="ui-transcript-disclosure ui-transcript-heading">
           <span class="label">${chatMessageGroupLabel(live)}</span>
           <span>${summarizeChatGroup(messages.map((event) => event.message), localizedChatGroupSummary)}</span>
@@ -260,7 +260,7 @@ export function renderPart(context: TranscriptRenderContext, part: ChatPart, mes
         // closes are still remembered per session via the disclosure snapshot.
         const open = context.disclosure.isOpen(disclosureKey, false);
         return html`
-          <details class="part thinking ui-transcript-surface ui-transcript-activity" ref=${ref((el: Element | undefined) => context.disclosure.seed(el as HTMLElement | undefined, disclosureKey, false))}
+          <details class="part thinking ui-transcript-surface ui-transcript-activity" ref=${ref((el: Element | undefined) => { context.disclosure.seed(el, disclosureKey, false); })}
             @toggle=${(event: Event) => { context.disclosure.toggle(disclosureKey, event, false); }}>
             <summary class="ui-transcript-disclosure ui-transcript-heading"><svg class="thinking-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 14a5 5 0 1 1 8-1H9l-3 2v-1Z"/><circle cx="4" cy="17" r="1"/></svg>${messages.t("thinking")}</summary>
             ${open ? html`<formatted-text .imagesEnabled=${context.behaviors.loadImages} .codeBlocks=${context.behaviors.codeBlocks} .intentKey=${intentKey} .contentRendering=${context.contentRendering} .callbackTarget=${context.rendererScope} .machineId=${context.machineId} .workspaceContext=${context.workspaceContext} .text=${text}></formatted-text>` : nothing}
@@ -275,7 +275,7 @@ export function renderPart(context: TranscriptRenderContext, part: ChatPart, mes
       const key = `skill:${intentKey}`;
       const open = context.disclosure.isOpen(key, false);
       return html`
-      <details class="part skill-invocation" ref=${ref((el: Element | undefined) => context.disclosure.seed(el as HTMLElement | undefined, key, false))} @toggle=${(event: Event) => { context.disclosure.toggle(key, event, false); }}>
+      <details class="part skill-invocation" ref=${ref((el: Element | undefined) => { context.disclosure.seed(el, key, false); })} @toggle=${(event: Event) => { context.disclosure.toggle(key, event, false); }}>
         <summary class="ui-transcript-disclosure"><b>${messages.t("skill")}</b> <bdi>${part.name}</bdi></summary>
         ${open ? html`<small>${part.location}</small>
         <formatted-text .imagesEnabled=${context.behaviors.loadImages} .codeBlocks=${context.behaviors.codeBlocks} .intentKey=${intentKey} .contentRendering=${context.contentRendering} .callbackTarget=${context.rendererScope} .machineId=${context.machineId} .workspaceContext=${context.workspaceContext} .text=${part.content}></formatted-text>` : nothing}
@@ -336,7 +336,7 @@ export function renderPart(context: TranscriptRenderContext, part: ChatPart, mes
       const key = `tool-result:${intentKey}`;
       const open = context.disclosure.isOpen(key, part.isError);
       return html`
-      <details class=${`part tool-result ui-transcript-surface ui-transcript-activity ui-transcript-tool${part.isError ? " error" : ""}`} ref=${ref((el: Element | undefined) => context.disclosure.seed(el as HTMLElement | undefined, key, part.isError))} @toggle=${(event: Event) => { context.disclosure.toggle(key, event, part.isError); }}>
+      <details class=${`part tool-result ui-transcript-surface ui-transcript-activity ui-transcript-tool${part.isError ? " error" : ""}`} ref=${ref((el: Element | undefined) => { context.disclosure.seed(el, key, part.isError); })} @toggle=${(event: Event) => { context.disclosure.toggle(key, event, part.isError); }}>
         <summary class="ui-transcript-disclosure ui-transcript-heading">${part.isError ? "✖" : "✓"} ${messages.t("toolResult", { name: part.toolName, failed: part.isError ? "yes" : "no" })}</summary>
         ${open ? html`<formatted-text .imagesEnabled=${context.behaviors.loadImages} .codeBlocks=${context.behaviors.codeBlocks} .intentKey=${intentKey} .contentRendering=${context.contentRendering} .callbackTarget=${context.rendererScope} .machineId=${context.machineId} .workspaceContext=${context.workspaceContext} .text=${stripTerminalFormatting(part.text)}></formatted-text>` : nothing}
       </details>

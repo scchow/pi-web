@@ -275,7 +275,7 @@ describe("extension-dialog-card closed outcome", () => {
 });
 
 describe("extension-dialog-card auto-dismiss", () => {
-  it.each(["answered", "cancelled", "timeout", "aborted", "session-ended"] as const)("dismisses a %s outcome once after ten seconds, not while open", async (reason) => {
+  it.each(["answered", "cancelled", "timeout", "aborted", "session-ended"] as const)("dismisses a %s outcome once after three seconds, not while open", async (reason) => {
     vi.useFakeTimers();
     const card = await mountOpenDialog(openDialog());
     const onDismiss = vi.fn<ExtensionDialogDismissCallback>();
@@ -286,7 +286,7 @@ describe("extension-dialog-card auto-dismiss", () => {
 
     card.outcome = closedDialog(reason, true);
     await card.updateComplete;
-    await vi.advanceTimersByTimeAsync(9_000);
+    await vi.advanceTimersByTimeAsync(2_000);
     expect(onDismiss).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1_000);
     expect(onDismiss).toHaveBeenCalledExactlyOnceWith("dlg-1");
@@ -332,10 +332,10 @@ describe("extension-dialog-card auto-dismiss", () => {
     card.onDismiss = onDismiss;
     card.outcome = closedDialog("cancelled");
     await card.updateComplete;
-    await vi.advanceTimersByTimeAsync(3_000);
+    await vi.advanceTimersByTimeAsync(2_000);
     card.outcome = { ...card.outcome };
     await card.updateComplete;
-    await vi.advanceTimersByTimeAsync(7_000);
+    await vi.advanceTimersByTimeAsync(1_000);
     expect(onDismiss).toHaveBeenCalledExactlyOnceWith("dlg-1");
   });
 
@@ -353,7 +353,7 @@ describe("extension-dialog-card auto-dismiss", () => {
     expect(onDismiss).not.toHaveBeenCalled();
     document.body.append(card);
     await card.updateComplete;
-    await vi.advanceTimersByTimeAsync(8_000);
+    await vi.advanceTimersByTimeAsync(1_000);
     expect(onDismiss).toHaveBeenCalledExactlyOnceWith("dlg-1");
 
     card.outcome = closedDialog("cancelled", undefined, openDialog({ dialogId: "dlg-2" }));

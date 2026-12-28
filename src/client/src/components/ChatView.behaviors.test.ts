@@ -48,6 +48,11 @@ function required(root: ParentNode, selector: string): HTMLElement {
   if (!node) throw new Error(`Expected ${selector}`);
   return node;
 }
+function requiredDetails(root: ParentNode, selector: string): HTMLDetailsElement {
+  const element = required(root, selector);
+  if (!(element instanceof HTMLDetailsElement)) throw new Error(`Expected ${selector} to be native details`);
+  return element;
+}
 async function openGroup(view: ChatView): Promise<HTMLDetailsElement> {
   const group = required(view.renderRoot, ".event-group");
   if (!(group instanceof HTMLDetailsElement)) throw new Error("Expected native details");
@@ -687,7 +692,7 @@ describe("live tail disclosure carry-over (fork-local)", () => {
     view.messages = turnMessages();
     view.messageTotal = 1;
     await view.updateComplete;
-    const group = required(view.renderRoot, ".event-group") as HTMLDetailsElement;
+    const group = requiredDetails(view.renderRoot, ".event-group");
     group.open = false; group.dispatchEvent(new Event("toggle"));
     await view.updateComplete;
     view.isSendingPrompt = false;
@@ -703,7 +708,7 @@ describe("live tail disclosure carry-over (fork-local)", () => {
     await view.updateComplete;
     view.isSendingPrompt = false;
     await view.updateComplete;
-    const group = required(view.renderRoot, ".event-group") as HTMLDetailsElement;
+    const group = requiredDetails(view.renderRoot, ".event-group");
     expect(group.hasAttribute("open")).toBe(true);
     group.open = false; group.dispatchEvent(new Event("toggle"));
     await view.updateComplete;
@@ -755,7 +760,7 @@ describe("live tail disclosure carry-over (fork-local)", () => {
     view.messages = [{ role: "assistant", streamId: "st1", parts: [{ type: "thinking", text: "Plan the work." }] }];
     view.messageTotal = 1;
     await view.updateComplete;
-    const group = required(view.renderRoot, ".event-group") as HTMLDetailsElement;
+    const group = requiredDetails(view.renderRoot, ".event-group");
     group.open = false; group.dispatchEvent(new Event("toggle"));
     await view.updateComplete;
     view.messages = [...view.messages, { role: "assistant", entryId: "e2", parts: [{ type: "text", text: "Done." }] }];
@@ -770,15 +775,15 @@ describe("live tail disclosure carry-over (fork-local)", () => {
     view.messages = [{ role: "assistant", streamId: "st1", parts: [{ type: "thinking", text: "Plan the work." }] }];
     view.messageTotal = 1;
     await view.updateComplete;
-    const thinking = required(view.renderRoot, ".thinking") as HTMLDetailsElement;
+    const thinking = requiredDetails(view.renderRoot, ".thinking");
     thinking.open = true; thinking.dispatchEvent(new Event("toggle"));
     await view.updateComplete;
-    expect((required(view.renderRoot, ".thinking") as HTMLDetailsElement).open).toBe(true);
+    expect(requiredDetails(view.renderRoot, ".thinking").open).toBe(true);
     // Commit: entryId + displayText arrive; streamId is retained through finalization.
     view.messages = [{ role: "assistant", entryId: "e42", streamId: "st1", parts: [{ type: "thinking", text: "Plan the work.", displayText: "> Plan the work." }, { type: "text", text: "Done." }] }];
     view.messageTotal = 1;
     await view.updateComplete;
-    expect((required(view.renderRoot, ".thinking") as HTMLDetailsElement).open).toBe(true);
+    expect(requiredDetails(view.renderRoot, ".thinking").open).toBe(true);
   });
 
   it("keeps an expanded thinking panel open across commit AND history merges", async () => {
@@ -787,24 +792,24 @@ describe("live tail disclosure carry-over (fork-local)", () => {
     view.messages = [{ role: "assistant", streamId: "s1", parts: [{ type: "thinking", text: "Plan the work." }] }];
     view.messageTotal = 1;
     await view.updateComplete;
-    const thinking = required(view.renderRoot, ".thinking") as HTMLDetailsElement;
+    const thinking = requiredDetails(view.renderRoot, ".thinking");
     thinking.open = true; thinking.dispatchEvent(new Event("toggle"));
     await view.updateComplete;
     // Commit via events: entryId arrives alongside streamId -> basis migrates s1 -> e42.
     view.messages = [{ role: "assistant", entryId: "e42", streamId: "s1", parts: [{ type: "thinking", text: "Plan the work." }] }];
     view.messageTotal = 1;
     await view.updateComplete;
-    expect((required(view.renderRoot, ".thinking") as HTMLDetailsElement).open).toBe(true);
+    expect(requiredDetails(view.renderRoot, ".thinking").open).toBe(true);
     // History-shaped merge: same message, entryId only (streamId dropped).
     view.messages = [{ role: "assistant", entryId: "e42", parts: [{ type: "thinking", text: "Plan the work." }] }];
     view.messageTotal = 1;
     await view.updateComplete;
-    expect((required(view.renderRoot, ".thinking") as HTMLDetailsElement).open).toBe(true);
+    expect(requiredDetails(view.renderRoot, ".thinking").open).toBe(true);
     // And back to the event-shaped representation: basis stays entryId.
     view.messages = [{ role: "assistant", entryId: "e42", streamId: "s1", parts: [{ type: "thinking", text: "Plan the work." }] }];
     view.messageTotal = 1;
     await view.updateComplete;
-    expect((required(view.renderRoot, ".thinking") as HTMLDetailsElement).open).toBe(true);
+    expect(requiredDetails(view.renderRoot, ".thinking").open).toBe(true);
   });
 
   it("keeps a mid-turn expansion open through a delta storm and regrouping", async () => {
@@ -813,7 +818,7 @@ describe("live tail disclosure carry-over (fork-local)", () => {
     view.messages = [{ role: "assistant", streamId: "s1", parts: [{ type: "thinking", text: "Plan the work." }] }];
     view.messageTotal = 1;
     await view.updateComplete;
-    const thinking = required(view.renderRoot, ".thinking") as HTMLDetailsElement;
+    const thinking = requiredDetails(view.renderRoot, ".thinking");
     thinking.open = true; thinking.dispatchEvent(new Event("toggle"));
     await view.updateComplete;
     // Regroup + storm: tool results and text join the group while thinking grows.
@@ -825,7 +830,7 @@ describe("live tail disclosure carry-over (fork-local)", () => {
       ] }];
       await view.updateComplete;
     }
-    expect((required(view.renderRoot, ".thinking") as HTMLDetailsElement).open).toBe(true);
+    expect(requiredDetails(view.renderRoot, ".thinking").open).toBe(true);
   });
 
   it("migrates live-phase expansions when the commit arrives history-first", async () => {
@@ -834,7 +839,7 @@ describe("live tail disclosure carry-over (fork-local)", () => {
     view.messages = [{ role: "assistant", streamId: "s1", parts: [{ type: "thinking", text: "Plan the work." }] }];
     view.messageTotal = 1;
     await view.updateComplete;
-    const thinking = required(view.renderRoot, ".thinking") as HTMLDetailsElement;
+    const thinking = requiredDetails(view.renderRoot, ".thinking");
     thinking.open = true; thinking.dispatchEvent(new Event("toggle"));
     await view.updateComplete;
     // History-first commit: the snapshot merge delivers entryId only (history
@@ -842,6 +847,6 @@ describe("live tail disclosure carry-over (fork-local)", () => {
     view.messages = [{ role: "assistant", entryId: "e9", parts: [{ type: "thinking", text: "Plan the work." }] }];
     view.messageTotal = 1;
     await view.updateComplete;
-    expect((required(view.renderRoot, ".thinking") as HTMLDetailsElement).open).toBe(true);
+    expect(requiredDetails(view.renderRoot, ".thinking").open).toBe(true);
   });
 });

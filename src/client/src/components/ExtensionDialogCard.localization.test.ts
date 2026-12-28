@@ -150,10 +150,10 @@ it("localizes the dismissal countdown without restarting it", async () => {
   await vi.advanceTimersByTimeAsync(2_000);
   await language(card, "ar-XB");
   const root = required(card.shadowRoot);
-  expect(root.querySelector(".auto-dismiss span")?.textContent).toBe(extensionDialogMessages.t("autoDismiss", { seconds: 8 }));
+  expect(root.querySelector(".auto-dismiss span")?.textContent).toBe(extensionDialogMessages.t("autoDismiss", { seconds: 1 }));
   expect(root.querySelector(".auto-dismiss button")?.textContent).toBe(extensionDialogMessages.t("keepVisible"));
   expect(root.querySelector("[aria-live], [role=status]")).toBeNull();
-  await vi.advanceTimersByTimeAsync(8_000);
+  await vi.advanceTimersByTimeAsync(1_000);
   expect(dismiss).toHaveBeenCalledExactlyOnceWith("dialog-id");
 });
 
